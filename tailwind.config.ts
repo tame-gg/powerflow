@@ -1,7 +1,7 @@
 import tailwindcssForm from '@tailwindcss/forms'
 import tailwindcssAnimate from 'tailwindcss-animate'
 
-// Every colour is a Kestrel token from src/assets/theme.css. color-mix keeps
+// Every colour is an Orbit token from src/assets/theme.css. color-mix keeps
 // Tailwind's opacity modifiers (bg-accent/10) working on hex and rgba values.
 function token(name: string) {
   return `color-mix(in srgb, var(--${name}) calc(<alpha-value> * 100%), transparent)`
@@ -17,86 +17,49 @@ export default {
     extend: {
       fontFamily: {
         sans: ['var(--font)'],
-        mono: ['var(--mono)'],
-        serif: ['var(--serif)'],
+        display: ['var(--display)'],
       },
       colors: {
-        background: token('bg'),
-        foreground: token('text'),
-        fg: {
-          DEFAULT: token('text'),
-          2: token('text-2'),
-          3: token('text-3'),
-          4: token('text-4'),
-        },
-        rail: token('rail'),
-        well: token('well'),
-        hover: token('hover'),
-        raise: {
-          DEFAULT: token('raise'),
-          2: token('raise-2'),
-          3: token('raise-3'),
+        ink: {
+          DEFAULT: token('ink'),
+          2: token('ink-2'),
+          3: token('ink-3'),
+          4: token('ink-4'),
         },
         line: {
           DEFAULT: token('line'),
           2: token('line-2'),
         },
-        tick: token('tick'),
-        grid: token('grid'),
+        pane: {
+          DEFAULT: token('pane'),
+          2: token('pane-2'),
+        },
+        rail: token('rail'),
+        hover: token('hover'),
+        raise: token('raise'),
+        menu: token('menu'),
+        track: token('track'),
         accent: token('accent'),
-        gold: token('gold'),
+        'on-accent': token('on-accent'),
         warn: token('warn'),
         danger: token('danger'),
         ok: token('ok'),
-        cpu: token('cpu'),
-        mem: token('mem'),
-        disk: token('disk'),
-        net: token('net'),
-        gpu: token('gpu'),
+        adapter: token('adapter'),
         battery: token('battery'),
-        sensors: token('sensors'),
-        ports: token('ports'),
-        projects: token('projects'),
-        system: token('system'),
         screen: token('screen'),
         soc: token('soc'),
-        adapter: token('adapter'),
-        charge: token('charge'),
-        loss: token('loss'),
-        temp: token('temp'),
+        fans: token('fans'),
         other: token('other'),
-      },
-      backgroundImage: {
-        surface: 'var(--surface)',
+        loss: token('loss'),
       },
       boxShadow: {
-        pop: 'var(--pop-shadow)',
-        flag: 'var(--flag-shadow)',
-      },
-      borderRadius: {
-        DEFAULT: 'var(--r)',
-        lg: 'var(--r)',
-        pop: '10px',
-        window: '12px',
+        menu: 'var(--menu-shadow)',
       },
       transitionTimingFunction: {
-        kestrel: 'var(--ease)',
-      },
-      keyframes: {
-        'collapsible-down': {
-          from: { height: 0 },
-          to: { height: 'var(--radix-collapsible-content-height)' },
-        },
-        'collapsible-up': {
-          from: { height: 'var(--radix-collapsible-content-height)' },
-          to: { height: 0 },
-        },
+        orbit: 'var(--ease)',
       },
       animation: {
-        'collapsible-down': 'collapsible-down 0.2s ease-in-out',
-        'collapsible-up': 'collapsible-up 0.2s ease-in-out',
-        'beat': 'beat 900ms ease-out forwards',
-        'fade': 'fade 80ms linear',
+        rise: 'rise 240ms var(--ease) both',
       },
     },
   },

@@ -1,6 +1,5 @@
-<script setup lang="tsx">
-import type { Component, SetupContext } from 'vue'
-import { Label } from '@/components/ui/label'
+<script setup lang="ts">
+import type { StatusBarItem, Theme } from './bindings'
 import {
   NumberField,
   NumberFieldContent,
@@ -8,316 +7,192 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
 } from '@/components/ui/number-field'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { open } from '@tauri-apps/plugin-shell'
-import { Activity, BadgeInfo, BatteryCharging, CircleDashed, ExternalLink, Eye, Gauge, Info, Languages, Moon, Palette, RotateCw, Sun, SunMoon } from 'lucide-vue-next'
+import { ExternalLink } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
-import { h, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { version } from '../package.json'
 import { events } from './bindings'
-import { Skeleton } from './components/ui/skeleton'
+import { displayVersion } from './lib/version'
 import { usePreference } from './stores/preference'
 
 const commitHash = __COMMIT_HASH__
 
 useSetup()
 
+const { t } = useI18n()
 const loading = ref(true)
 const preference = usePreference()
 
-preference.$tauri.start().then(async () => {
+// Every preference change is broadcast so the main window, popover and tray
+// pick it up without a restart.
+preference.$tauri.start().then(() => {
   const refs = storeToRefs(preference)
-
   for (const key in refs) {
-    // TODO: fix types
-    const ref = refs[key as keyof typeof refs]
-    watch(ref, () => {
-      events.preferenceEvent.emit({
-        [key as keyof typeof refs]: ref.value,
-      } as any)
+    const r = refs[key as keyof typeof refs]
+    watch(r, () => {
+      events.preferenceEvent.emit({ [key]: r.value } as any)
     })
   }
-
   loading.value = false
 })
 
-interface SettingsItemProps {
-  name: string
-  description: string
-  icon: Component
-}
+const themes = computed<{ value: Theme, label: string }[]>(() => [
+  { value: 'system', label: t('settings.theme_system') },
+  { value: 'light', label: t('settings.theme_light') },
+  { value: 'dark', label: t('settings.theme_dark') },
+])
 
-// Kestrel row: 16px icon column, label over an 11px text-3 line, control right
-function SettingsItem(props: SettingsItemProps, { slots }: SetupContext) {
-  return (
-    <div class="grid min-h-14 grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line px-4 py-2.5 transition-colors duration-75 hover:bg-hover">
-      { h(props.icon, { 'size': 14, 'stroke-width': 2, 'class': 'self-start mt-px text-fg-3' }) }
-      <div class="flex min-w-0 flex-col gap-0.5">
-        <Label>{props.name}</Label>
-        <span class="mr-4 text-[11px] text-fg-3">
-          {props.description}
-        </span>
-      </div>
-      {slots.default ? slots.default() : null}
-    </div>
-  )
-}
+const languages = [
+  { value: 'en', label: 'English' },
+  { value: 'zh-CN', label: '简体中文' },
+]
 
-interface SettingsSectionProps {
-  title: string
-  icon: Component
-}
-
-// Kestrel .group header: sticky 28px strip, accent icon, 11px semibold label
-function SettingsSection(props: SettingsSectionProps) {
-  return (
-    <div class="group-head">
-      {h(props.icon, { 'size': 12, 'stroke-width': 2 })}
-      <b>{props.title}</b>
-    </div>
-  )
-}
+const readings = computed<{ value: StatusBarItem, label: string }[]>(() => [
+  { value: 'system', label: t('settings.system_total') },
+  { value: 'screen', label: t('settings.screen_power') },
+  { value: 'heatpipe', label: t('settings.heatpipe_power') },
+])
 </script>
 
 <template>
-  <div data-tauri-drag-region class="h-7 border-b border-line" />
-  <div class="h-[calc(100dvh-28px)] overflow-y-auto bg-background" style="--accent: var(--gold)">
-    <!-- Appearance Section -->
-    <SettingsSection :title="$t('settings.appearance')" :icon="Eye" />
-    <div>
-      <SettingsItem
-        :name="$t('settings.theme')"
-        :description="$t('settings.theme_desc')"
-        :icon="Palette"
-      >
-        <Select v-model="preference.theme">
-          <SelectTrigger class="w-[130px]">
-            <SelectValue placeholder="Select a theme" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem value="system">
-                <div class="flex items-center gap-2">
-                  <SunMoon :size="12" :stroke-width="2" />
-                  {{ $t('settings.theme_system') }}
-                </div>
-              </SelectItem>
-              <SelectItem class="flex" value="light">
-                <div class="flex items-center gap-2">
-                  <Sun :size="12" :stroke-width="2" />
-                  {{ $t('settings.theme_light') }}
-                </div>
-              </SelectItem>
-              <SelectItem class="flex" value="dark">
-                <div class="flex items-center gap-2">
-                  <Moon :size="12" :stroke-width="2" />
-                  {{ $t('settings.theme_dark') }}
-                </div>
-              </SelectItem>
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </SettingsItem>
+  <div data-tauri-drag-region class="fixed inset-x-0 top-0 z-10 h-9" />
+  <div class="h-dvh overflow-y-auto">
+    <div class="mx-auto flex max-w-[540px] flex-col gap-7 px-6 pb-10 pt-12">
+      <h1 class="display text-[26px] font-medium">
+        {{ $t('settings.title') }}
+      </h1>
 
-      <SettingsItem
-        :name="$t('settings.language')"
-        :description="$t('settings.language_desc')"
-        :icon="Languages"
-      >
-        <Select v-model="preference.language" default-value="en">
-          <SelectTrigger class="w-[120px]">
-            <SelectValue placeholder="Select a language" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem value="en">
-                English
-              </SelectItem>
-              <SelectItem value="zh-CN">
-                简体中文
-              </SelectItem>
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </SettingsItem>
+      <section class="flex flex-col gap-2">
+        <h2 class="display px-1 font-medium text-ink-2">
+          {{ $t('settings.appearance') }}
+        </h2>
+        <div class="pane">
+          <SettingsRow :name="$t('settings.theme')" :description="$t('settings.theme_desc')">
+            <Segmented v-model="preference.theme" :options="themes" :label="$t('settings.theme')" />
+          </SettingsRow>
+          <SettingsRow :name="$t('settings.language')">
+            <Segmented v-model="preference.language" :options="languages" :label="$t('settings.language')" />
+          </SettingsRow>
+          <SettingsRow :name="$t('settings.animations')" :description="$t('settings.animations_desc')">
+            <div v-if="loading" class="placeholder h-[22px] w-[38px] rounded-full" />
+            <Switch v-else v-model:checked="preference.animationsEnabled" :aria-label="$t('settings.animations')" />
+          </SettingsRow>
+        </div>
+      </section>
 
-      <SettingsItem
-        :name="$t('settings.animations')"
-        :description="$t('settings.animations_desc')"
-        :icon="CircleDashed"
-      >
-        <Skeleton v-if="loading" class="h-[18px] w-8 rounded-full" />
-        <Switch
-          v-else
-          id="animations"
-          v-model:checked="preference.animationsEnabled"
-        />
-      </SettingsItem>
-    </div>
+      <section class="flex flex-col gap-2">
+        <h2 class="display px-1 font-medium text-ink-2">
+          {{ $t('settings.monitoring') }}
+        </h2>
+        <div class="pane">
+          <SettingsRow :name="$t('settings.update_frequency')" :description="$t('settings.update_frequency_desc')">
+            <NumberField
+              v-model="preference.updateInterval"
+              :format-options="{ useGrouping: false, style: 'unit', unit: 'millisecond', unitDisplay: 'short' }"
+              locale="en-US"
+              :min="500"
+              :step="500"
+              class="w-32"
+              :aria-label="$t('settings.update_frequency')"
+            >
+              <NumberFieldContent>
+                <NumberFieldDecrement />
+                <NumberFieldInput />
+                <NumberFieldIncrement />
+              </NumberFieldContent>
+            </NumberField>
+          </SettingsRow>
+          <SettingsRow :name="$t('settings.background_monitoring')" :description="$t('settings.background_monitoring_desc')">
+            <Switch disabled checked :aria-label="$t('settings.background_monitoring')" />
+          </SettingsRow>
+        </div>
+      </section>
 
-    <!-- Updates & Monitoring Section -->
-    <SettingsSection
-      :title="$t('settings.update_and_monitoring')"
-      :icon="RotateCw"
-    />
-    <div>
-      <SettingsItem
-        :name="$t('settings.update_frequency')"
-        :description="$t('settings.update_frequency_desc')"
-        :icon="Gauge"
-      >
-        <NumberField
-          v-model="preference.updateInterval"
-          :format-options="{
-            useGrouping: false,
-            style: 'unit',
-            unit: 'millisecond',
-            unitDisplay: 'short',
-          }"
-          locale="en-US"
-          :min="500"
-          :step="500"
-          class="w-32"
-        >
-          <NumberFieldContent>
-            <NumberFieldDecrement />
-            <NumberFieldInput />
-            <NumberFieldIncrement />
-          </NumberFieldContent>
-        </NumberField>
-      </SettingsItem>
-
-      <SettingsItem
-        :name="$t('settings.background_monitoring')"
-        :description="$t('settings.background_monitoring_desc')"
-        :icon="Activity"
-      >
-        <Switch
-          id="background-monitoring"
-          disabled
-          checked
-        />
-      </SettingsItem>
-
-      <SettingsItem
-        :name="$t('settings.status_bar')"
-        :description="$t('settings.status_bar_desc')"
-        :icon="BadgeInfo"
-      >
-        <Select v-model="preference.statusBarItem" default-value="system">
-          <SelectTrigger class="w-[150px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem value="system">
-                {{ $t('settings.system_total') }}
-              </SelectItem>
-              <SelectItem value="screen">
-                {{ $t('settings.screen_power') }}
-              </SelectItem>
-              <SelectItem value="heatpipe">
-                {{ $t('settings.heatpipe_power') }}
-              </SelectItem>
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </SettingsItem>
-
-      <SettingsItem
-        :name="$t('settings.show_charging_power')"
-        :description="$t('settings.show_charging_power_desc')"
-        :icon="BatteryCharging"
-      >
-        <Switch v-model:checked="preference.statusBarShowCharging" />
-      </SettingsItem>
-    </div>
-
-    <!-- <Separator /> -->
-
-    <!-- <section class="space-y-8">
-      <SettingsSection title="Paired Devices" :icon="MobileIcon" />
-      <div class="space-y-6">
-        <SettingsItem
-          name="iPhone 13 Pro"
-          description="00000000-0000-0000-0000-000000000000"
-          :icon="MobileIcon"
-        >
-          <Skeleton v-if="loading" class="w-12 h-6" />
-          <Button
-            variant="outline"
-            size="sm"
+      <section class="flex flex-col gap-2">
+        <h2 class="display px-1 font-medium text-ink-2">
+          {{ $t('settings.menu_bar') }}
+        </h2>
+        <div class="pane">
+          <SettingsRow
+            :name="$t('settings.status_bar_visible')"
+            :description="preference.statusBarVisible ? $t('settings.status_bar_visible_desc') : $t('settings.status_bar_hidden_desc')"
           >
-            Delete
-          </Button>
-        </SettingsItem>
-      </div>
-    </section> -->
+            <Switch v-model:checked="preference.statusBarVisible" :aria-label="$t('settings.status_bar_visible')" />
+          </SettingsRow>
+          <!-- inert: the remaining options only apply while the icon is shown -->
+          <SettingsRow
+            :name="$t('settings.status_bar')"
+            :description="$t('settings.status_bar_desc')"
+            :inert="!preference.statusBarVisible"
+            class="transition-opacity duration-150"
+            :class="{ 'opacity-40': !preference.statusBarVisible }"
+          >
+            <Segmented v-model="preference.statusBarItem" :options="readings" :label="$t('settings.status_bar')" />
+          </SettingsRow>
+          <SettingsRow
+            :name="$t('settings.show_charging_power')"
+            :description="$t('settings.show_charging_power_desc')"
+            :inert="!preference.statusBarVisible"
+            class="transition-opacity duration-150"
+            :class="{ 'opacity-40': !preference.statusBarVisible }"
+          >
+            <Switch v-model:checked="preference.statusBarShowCharging" :aria-label="$t('settings.show_charging_power')" />
+          </SettingsRow>
+        </div>
+      </section>
 
-    <!-- About Section: Kestrel About window layout -->
-    <SettingsSection :title="$t('settings.about')" :icon="Info" />
-    <div class="flex flex-col items-center gap-1 border-b border-line px-4 pb-4 pt-6 text-center">
-      <span class="readout text-[28px] leading-8">Powerflow</span>
-      <p class="max-w-sm text-[11px] text-fg-3">
-        A tame.gg project. Based on
-        <a
-          class="text-gold underline-offset-2 hover:underline"
-          @click="open('https://github.com/lzt1008/powerflow')"
-        >Powerflow by lzt1008</a>, MIT license.
+      <section class="flex flex-col gap-2">
+        <h2 class="display px-1 font-medium text-ink-2">
+          {{ $t('settings.about') }}
+        </h2>
+        <div class="pane flex flex-col gap-4 p-4">
+          <div class="flex flex-col gap-1">
+            <p class="display text-[20px] font-medium">
+              Powerflow
+            </p>
+            <p class="text-ink-2">
+              {{ $t('settings.about_desc') }}
+            </p>
+          </div>
+          <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2">
+            <dt class="text-ink-3">
+              {{ $t('settings.version') }}
+            </dt>
+            <dd class="m-0 font-medium">
+              {{ displayVersion(version) }}
+            </dd>
+            <dt class="text-ink-3">
+              {{ $t('settings.build') }}
+            </dt>
+            <dd class="m-0 flex items-center gap-3">
+              <span class="font-medium">{{ commitHash.slice(0, 7) }}</span>
+              <button
+                class="flex items-center gap-1 rounded text-accent hover:underline"
+                @click="open(`https://github.com/tame-gg/powerflow/commit/${commitHash}`)"
+              >
+                {{ $t('settings.view_commit') }}<ExternalLink :size="12" :stroke-width="2" />
+              </button>
+            </dd>
+            <dt class="text-ink-3">
+              {{ $t('settings.source') }}
+            </dt>
+            <dd class="m-0">
+              <button
+                class="flex items-center gap-1 rounded text-accent hover:underline"
+                @click="open('https://github.com/tame-gg/powerflow')"
+              >
+                tame-gg/powerflow<ExternalLink :size="12" :stroke-width="2" />
+              </button>
+            </dd>
+          </dl>
+        </div>
+      </section>
+
+      <p class="text-center text-xs text-ink-3">
+        © 2026 tame.gg
       </p>
     </div>
-    <dl class="m-0 grid grid-cols-2 border-b border-line text-center [&>div+div]:border-l [&>div:nth-child(3)]:border-l-0 [&>div:nth-child(n+3)]:border-t [&>div]:border-line [&>div]:py-3">
-      <div>
-        <dt class="caption">
-          {{ $t('settings.version') }}
-        </dt>
-        <dd class="num m-0 mt-1 text-[13px]">
-          {{ version }}
-        </dd>
-      </div>
-      <div>
-        <dt class="caption">
-          {{ $t('settings.build') }}
-        </dt>
-        <dd class="m-0 mt-1 flex items-center justify-center gap-2 text-[13px]">
-          <span class="num">{{ commitHash.slice(0, 7) }}</span>
-          <a
-            class="flex items-center gap-1 text-[11px] text-gold underline-offset-2 hover:underline"
-            @click="open(`https://github.com/tame-gg/powerflow/commit/${commitHash}`)"
-          >
-            View on GitHub
-            <ExternalLink :size="11" :stroke-width="2" />
-          </a>
-        </dd>
-      </div>
-      <div>
-        <dt class="caption">
-          {{ $t('settings.license') }}
-        </dt>
-        <dd class="m-0 mt-1 text-[13px]">
-          MIT License
-        </dd>
-      </div>
-      <div>
-        <dt class="caption">
-          {{ $t('settings.author') }}
-        </dt>
-        <dd class="m-0 mt-1 text-[13px]">
-          tame-gg
-        </dd>
-      </div>
-    </dl>
-    <footer class="flex flex-col items-center gap-0.5 py-6">
-      <span class="font-serif text-xl leading-6">tame<em class="not-italic text-gold">.gg</em></span>
-      <small class="text-[11px] text-fg-3">© 2026 tame.gg</small>
-    </footer>
   </div>
 </template>

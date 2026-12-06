@@ -1,23 +1,39 @@
-# Powerflow (macOS 27)
+# Powerflow
 
-Fork of [lzt1008/powerflow](https://github.com/lzt1008/powerflow) with fixes for **macOS 27 beta** (Darwin 27).
-
-Powerflow monitors Mac power usage and charging status from the menu bar / tray.
+See where your Mac's power goes, from the menu bar.
 
 Powerflow is a [tame.gg](https://tame.gg) project.
 
-## macOS 27 changes
+## What it shows
 
-Upstream `v0.2.2` can flash-quit on launch under macOS 27 because IORegistry / `AppleSmartBattery` plists changed shape. A bad `Result` transmute then turned parse failures into a SIGSEGV while panicking.
+- **Power flow**: a live diagram of power coming in from the adapter or battery and going out to the screen, the SoC, the fans and everything else, with ribbon widths in proportion to watts.
+- **Fans**: each fan's speed, with an estimate of its power draw. Fans have no power sensor, so this is modelled from speed.
+- **Inside Other**: what's left once screen, SoC and fans are accounted for, with the Thunderbolt ports measured separately.
+- **Raw SMC readings**: every live power reading the Mac's system management controller exposes, named where the meaning is publicly known.
+- **Battery**: charge, health against design capacity, cycle count and temperature.
+- **Charging history**: each charging session, with its curve, average and peak power.
+- **Paired devices**: battery and power for iPhones and iPads connected over USB or Wi-Fi.
 
-This fork:
+Runs on Apple Silicon Macs, including macOS 27.
 
-- Fixes the IORegistry `Result` transmute / panic path (no more launch SIGSEGV)
-- Makes IORegistry serde resilient with `serde(default)`
-- Falls back to SMC-only metrics when IORegistry parse fails
-- Restores mAh capacity fields from nested `BatteryData` when top-level keys are missing on macOS 27
+## Install via Homebrew
 
-Upstream issue/PR context: [lzt1008/powerflow#17](https://github.com/lzt1008/powerflow/issues/17), [PR #21](https://github.com/lzt1008/powerflow/pull/21).
+```bash
+brew tap tame-gg/tap
+brew trust tame-gg/tap   # Homebrew 6+
+brew install --cask powerflow
+```
+
+Tap: [tame-gg/homebrew-tap](https://github.com/tame-gg/homebrew-tap). Builds are unsigned, so the cask clears Gatekeeper quarantine after install.
+
+## Install manually
+
+Download the latest build from [Releases](https://github.com/tame-gg/powerflow/releases/latest), clear quarantine if needed, and open it:
+
+```bash
+xattr -cr /Applications/Powerflow.app
+open /Applications/Powerflow.app
+```
 
 ## Build
 
@@ -34,25 +50,14 @@ Debug binary:
 SQLX_OFFLINE=true cargo build -p powerflow
 ```
 
-## Install via Homebrew
+To work on the interface without building the app, `pnpm dev` runs it in a browser with simulated readings. Add `?battery`, `?remote` or `?empty` to the URL to see other states.
 
-```bash
-brew tap tame-gg/tap
-brew trust tame-gg/tap   # Homebrew 6+
-brew install --cask powerflow
-```
+## Credits
 
-Tap: [tame-gg/homebrew-tap](https://github.com/tame-gg/homebrew-tap). Builds are unsigned, so the cask clears Gatekeeper quarantine after install.
+Powerflow's original base was [lzt1008/powerflow](https://github.com/lzt1008/powerflow), released under the MIT license.
 
-## Install / run (manual)
-
-Download from [Releases](https://github.com/tame-gg/powerflow/releases/tag/v0.2.5-macos27), clear quarantine if needed, and open:
-
-```bash
-xattr -cr /Applications/Powerflow.app
-open /Applications/Powerflow.app
-```
+SMC power key names come from [Asahi Linux](https://asahilinux.org/docs/hw/soc/smc/) and [Stats](https://github.com/exelban/stats).
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Original project by [lzt1008](https://github.com/lzt1008/powerflow).
+MIT. See [LICENSE](LICENSE).

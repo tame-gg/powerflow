@@ -1,34 +1,41 @@
 <script setup lang="ts">
 import type { ChargingHistory } from '@/bindings'
-import { formatChargingDuration } from '@/lib/format'
 import { useTimeAgoOptions } from '@/lib/i18n'
-import { ArrowRight, Laptop, Smartphone } from 'lucide-vue-next'
+import { duration } from '@/lib/time'
+import { Laptop, Smartphone } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 
-const { timestamp, chargingTime, selected } = defineProps<ChargingHistory & { selected?: boolean }>()
+const props = defineProps<ChargingHistory & { selected?: boolean }>()
 const { t } = useI18n()
-const timeAgoOptions = useTimeAgoOptions()
-const formatedUpdatetime = useTimeAgo(timestamp * 1000 + chargingTime * 1000, timeAgoOptions)
+const ended = useTimeAgo((props.timestamp + props.chargingTime) * 1000, useTimeAgoOptions())
 </script>
 
 <template>
-  <!-- Kestrel .chan row: icon, label + sub, readout; selected gets raise + accent rail -->
   <button
-    class="chan shrink-0 border-b border-line py-2"
-    :class="{ on: selected }"
-    :aria-selected="selected"
-    style="--accent: var(--charge)"
+    class="grid w-full grid-cols-[16px_minmax(0,1fr)] gap-x-2.5 gap-y-1.5 rounded-[10px] px-2.5 py-2.5 text-left transition-colors duration-100"
+    :class="selected ? 'bg-raise' : 'hover:bg-hover'"
+    :aria-pressed="selected"
   >
-    <Smartphone v-if="isRemote" :size="14" :stroke-width="2" />
-    <Laptop v-else :size="14" :stroke-width="2" />
-    <span class="flex min-w-0 flex-col gap-0.5">
-      <span class="num flex items-center gap-1 text-xs font-medium text-fg">
-        {{ fromLevel }}%
-        <ArrowRight :size="11" :stroke-width="2" class="text-fg-3" />
-        {{ endLevel }}%
-      </span>
-      <span class="truncate text-[11px] text-fg-3">{{ formatedUpdatetime }}</span>
+    <component
+      :is="isRemote ? Smartphone : Laptop"
+      :size="15"
+      :stroke-width="1.75"
+      class="mt-px"
+      :class="selected ? 'text-accent' : 'text-ink-3'"
+    />
+    <span class="flex items-baseline justify-between gap-2">
+      <span class="font-medium">{{ $t('history.range', { from: fromLevel, to: endLevel }) }}</span>
+      <span class="shrink-0 text-xs text-ink-3">{{ duration(chargingTime, t) }}</span>
     </span>
-    <span class="num text-[11px] text-fg-2">{{ formatChargingDuration(chargingTime, t) }}</span>
+    <span />
+    <!-- the charge this session added, drawn on a 0–100% track -->
+    <span class="relative h-1.5 rounded-full bg-track" aria-hidden="true">
+      <i
+        class="absolute inset-y-0 rounded-full bg-battery"
+        :style="{ left: `${fromLevel}%`, width: `${Math.max(1, endLevel - fromLevel)}%` }"
+      />
+    </span>
+    <span />
+    <span class="truncate text-xs text-ink-3">{{ name || $t('history.unknown_device') }}, {{ ended }}</span>
   </button>
 </template>

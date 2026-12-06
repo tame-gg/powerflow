@@ -102,6 +102,11 @@ export type ChargingHistoryDetail = { avg: NormalizedData; peak: NormalizedData;
 export type DeviceEvent = { udid: string; name: string; interface: InterfaceType; action: Action }
 export type DevicePowerTickEvent = { udid: string; data: NormalizedResource }
 export type Duration = { secs: number; nanos: number }
+export type FanReading = { rpm: number; minRpm: number; maxRpm: number; 
+/**
+ * Estimated watts, see [`FAN_MAX_WATTS`]
+ */
+power: number }
 export type HistoryRecordedEvent = null
 export type InterfaceType = "Unknown" | "USB" | "WiFi"
 export type NormalizedData = { systemIn: number; systemLoad: number; batteryPower: number; adapterPower: number; efficiencyLoss: number; 
@@ -112,7 +117,11 @@ brightnessPower: number;
 /**
  * 0 if not available
  */
-heatpipePower: number; batteryLevel: number; absoluteBatteryLevel: number; temperature: number; adapterWatts: number; adapterVoltage: number; adapterAmperage: number }
+heatpipePower: number; 
+/**
+ * Estimated from fan speed; 0 on fanless Macs and remote devices
+ */
+fanPower?: number; batteryLevel: number; absoluteBatteryLevel: number; temperature: number; adapterWatts: number; adapterVoltage: number; adapterAmperage: number }
 export type NormalizedResource = ({ systemIn: number; systemLoad: number; batteryPower: number; adapterPower: number; efficiencyLoss: number; 
 /**
  * 0 if not available
@@ -121,10 +130,24 @@ brightnessPower: number;
 /**
  * 0 if not available
  */
-heatpipePower: number; batteryLevel: number; absoluteBatteryLevel: number; temperature: number; adapterWatts: number; adapterVoltage: number; adapterAmperage: number }) & { isLocal: boolean; isCharging: boolean; timeRemain: Duration; lastUpdate: number; adapterName: string | null; cycleCount: number; currentCapacity: number; maxCapacity: number; designCapacity?: number }
-export type PowerTickEvent = { data: NormalizedResource }
+heatpipePower: number; 
+/**
+ * Estimated from fan speed; 0 on fanless Macs and remote devices
+ */
+fanPower?: number; batteryLevel: number; absoluteBatteryLevel: number; temperature: number; adapterWatts: number; adapterVoltage: number; adapterAmperage: number }) & { isLocal: boolean; isCharging: boolean; timeRemain: Duration; lastUpdate: number; adapterName: string | null; cycleCount: number; currentCapacity: number; maxCapacity: number; designCapacity?: number }
+export type PowerRail = { 
+/**
+ * Four-character SMC key, e.g. "PSTR"
+ */
+key: string; watts: number }
+export type PowerTickEvent = { data: NormalizedResource; 
+/**
+ * Live-only detail for this Mac. Kept off NormalizedResource so charging
+ * history doesn't store it with every sample.
+ */
+fans?: FanReading[]; rails?: PowerRail[] }
 export type PowerUpdatedEvent = string
-export type PreferenceEvent = { theme: Theme } | { animationsEnabled: boolean } | { updateInterval: number } | { language: string } | { statusBarItem: StatusBarItem } | { statusBarShowCharging: boolean }
+export type PreferenceEvent = { theme: Theme } | { animationsEnabled: boolean } | { updateInterval: number } | { language: string } | { statusBarItem: StatusBarItem } | { statusBarShowCharging: boolean } | { statusBarVisible: boolean }
 export type StatusBarItem = "system" | "screen" | "heatpipe"
 export type Theme = "light" | "dark" | "system"
 export type WindowLoadedEvent = null

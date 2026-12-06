@@ -1,47 +1,23 @@
 <script setup lang="ts">
 useSetup()
-
-const tab = useTab()
-const data = usePowerData()
-const titleBar = useTitlebar()
-
-const target = useTemplateRef<HTMLElement>('target')
-const { y } = useScroll(target)
-
-watchEffect(() => {
-  titleBar.shouldDisplayShadow.value = y.value > 0
-})
 </script>
 
 <template>
-  <Tabs
-    v-model="tab"
-    default-value="local"
-  >
-    <TitleBar />
-    <div
-      ref="target"
-      class="h-[calc(100vh-var(--bar-h))]"
-    >
-      <TabsContent
-        v-for="udid in ['local', ...Object.keys(data.remote)]"
-        :key="udid"
-        :value="udid"
-        class="overflow-y-auto h-full"
-      >
-        <RouterView v-slot="{ Component }">
-          <Transition
-            enter-from-class="opacity-0"
-            leave-to-class="opacity-0"
-            enter-to-class="opacity-100"
-            leave-from-class="opacity-100"
-            enter-active-class="duration-150 ease-out"
-            leave-active-class="duration-150 ease-out"
-          >
-            <Component :is="Component" />
-          </Transition>
-        </RouterView>
-      </TabsContent>
-    </div>
-  </Tabs>
+  <div class="flex h-screen">
+    <Sidebar />
+    <main class="relative min-w-0 flex-1">
+      <div data-tauri-drag-region class="absolute inset-x-0 top-0 z-10 h-[--drag-h]" />
+      <RouterView v-slot="{ Component, route }">
+        <Transition
+          mode="out-in"
+          enter-from-class="opacity-0"
+          leave-to-class="opacity-0"
+          enter-active-class="transition-opacity duration-150 ease-out"
+          leave-active-class="transition-opacity duration-100 ease-in"
+        >
+          <Component :is="Component" :key="route.path" />
+        </Transition>
+      </RouterView>
+    </main>
+  </div>
 </template>

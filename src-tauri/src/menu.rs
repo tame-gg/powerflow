@@ -27,6 +27,17 @@ pub enum MenuEvent {
     Close,
 }
 
+/// Version as people see it: YYYY-WEEK-BUILD, e.g. 2026-49-1. Cargo needs the
+/// dotted form (2026.49.1); see scripts/bump-version.mjs.
+fn display_version() -> String {
+    format!(
+        "{}-{:0>2}-{}",
+        env!("CARGO_PKG_VERSION_MAJOR"),
+        env!("CARGO_PKG_VERSION_MINOR"),
+        env!("CARGO_PKG_VERSION_PATCH"),
+    )
+}
+
 pub fn setup_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     app.on_menu_event(move |app, event| {
         if let Ok(event) = MenuEvent::from_str(&event.id.0) {
@@ -39,8 +50,8 @@ pub fn setup_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .about(Some(
             AboutMetadataBuilder::new()
                 .authors(Some(vec!["tame-gg".to_string()]))
-                .license(Some(env!("CARGO_PKG_VERSION")))
-                .version(Some(env!("CARGO_PKG_VERSION")))
+                .license(Some("MIT"))
+                .version(Some(display_version()))
                 .build(),
         ))
         .separator()

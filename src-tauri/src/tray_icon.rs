@@ -1,4 +1,7 @@
-use std::process;
+use std::{
+    process,
+    sync::atomic::{AtomicBool, Ordering},
+};
 
 use tauri::{
     menu::{MenuBuilder, MenuItemBuilder},
@@ -6,9 +9,22 @@ use tauri::{
     ActivationPolicy, Manager, Runtime,
 };
 use tauri_plugin_nspopover::{AppExt, WindowExt as _};
+use tauri_plugin_pinia::ManagerExt;
 use tauri_specta::Event;
 
-use crate::{event::PowerUpdatedEvent, ext::WebviewWindowExt};
+use crate::{
+    event::{PowerUpdatedEvent, PreferenceEvent},
+    ext::WebviewWindowExt,
+};
+
+/// Whether the menu bar icon is shown ("statusBarVisible" preference).
+static TRAY_VISIBLE: AtomicBool = AtomicBool::new(true);
+
+/// With the menu bar icon hidden the Dock icon is the only way back into
+/// Powerflow, so the app must stay a regular (Dock) app.
+pub fn is_tray_visible() -> bool {
+    TRAY_VISIBLE.load(Ordering::Relaxed)
+}
 
 pub fn setup_tray_icon<R: Runtime>(app: &impl Manager<R>) -> tauri::Result<()> {
     let show = MenuItemBuilder::new("Show Window").build(app)?;
@@ -64,6 +80,36 @@ pub fn setup_tray_icon<R: Runtime>(app: &impl Manager<R>) -> tauri::Result<()> {
                 handle.hide_popover();
             } else {
                 handle.show_popover();
+            }
+        }
+    });
+
+    let visible = app
+        .app_handle()
+        .pinia()
+        .try_get::<bool>("preference", "statusBarVisible")
+        .unwrap_or(true);
+    TRAY_VISIBLE.store(visible, Ordering::Relaxed);
+    if let Err(e) = tray_icon.set_visible(visible) {
+        log::warn!("failed to set menu bar icon visibility: {e}");
+    }
+
+    let tray = tray_icon.clone();
+    PreferenceEvent::listen(app.app_handle(), move |event| {
+        if let PreferenceEvent::StatusBarVisible(visible) = event.payload {
+            TRAY_VISIBLE.store(visible, Ordering::Relaxed);
+            let handle = tray.app_handle();
+            if !visible {
+                if handle.is_popover_shown() {
+                    handle.hide_popover();
+                }
+                // Keep a Dock icon so Powerflow stays reachable.
+                if let Err(e) = handle.set_activation_policy(ActivationPolicy::Regular) {
+                    log::warn!("failed to set activation policy: {e}");
+                }
+            }
+            if let Err(e) = tray.set_visible(visible) {
+                log::warn!("failed to set menu bar icon visibility: {e}");
             }
         }
     });

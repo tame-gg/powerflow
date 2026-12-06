@@ -222,10 +222,14 @@ fn handle_window_event(window: &Window, event: &WindowEvent) {
                 api.prevent_close();
 
                 window.hide().unwrap();
-                window
-                    .app_handle()
-                    .set_activation_policy(ActivationPolicy::Accessory)
-                    .unwrap();
+                // Drop the Dock icon only while the menu bar icon is there to
+                // bring Powerflow back.
+                if tray_icon::is_tray_visible() {
+                    window
+                        .app_handle()
+                        .set_activation_policy(ActivationPolicy::Accessory)
+                        .unwrap();
+                }
             }
             WindowEvent::ThemeChanged(theme) => {
                 println!("Theme changed to: {}", theme);

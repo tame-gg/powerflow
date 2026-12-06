@@ -58,6 +58,9 @@ pub struct NormalizedData {
     pub brightness_power: f32,
     /// 0 if not available
     pub heatpipe_power: f32,
+    /// Estimated from fan speed; 0 on fanless Macs and remote devices
+    #[serde(default)]
+    pub fan_power: f32,
     pub battery_level: i32,
     pub absolute_battery_level: f32,
     pub temperature: f32,
@@ -82,6 +85,7 @@ impl NormalizedData {
             temperature: self.temperature.max(other.temperature),
             brightness_power: self.brightness_power.max(other.brightness_power),
             heatpipe_power: self.heatpipe_power.max(other.heatpipe_power),
+            fan_power: self.fan_power.max(other.fan_power),
             adapter_watts: self.adapter_watts.max(other.adapter_watts),
             adapter_voltage: self.adapter_voltage.max(other.adapter_voltage),
             adapter_amperage: self.adapter_amperage.max(other.adapter_amperage),
@@ -101,6 +105,7 @@ impl Div<f32> for NormalizedData {
             efficiency_loss: self.efficiency_loss / rhs,
             brightness_power: self.brightness_power / rhs,
             heatpipe_power: self.heatpipe_power / rhs,
+            fan_power: self.fan_power / rhs,
             battery_level: self.battery_level / rhs as i32,
             absolute_battery_level: self.absolute_battery_level / rhs,
             temperature: self.temperature / rhs,
@@ -156,6 +161,7 @@ impl From<&IORegistry> for NormalizedResource {
                 efficiency_loss,
                 brightness_power: 0.,
                 heatpipe_power: 0.,
+                fan_power: 0.,
                 battery_level: io.current_capacity,
                 absolute_battery_level: absolute_battery_level(
                     io.apple_raw_current_capacity,
@@ -211,6 +217,7 @@ impl From<(&IORegistry, &SMCPowerData)> for NormalizedResource {
                     .map_or(0.0, |d| d.adapter_efficiency_loss as f32 / 1000.),
                 brightness_power: smc.brightness,
                 heatpipe_power: smc.heatpipe,
+                fan_power: smc.fan_power(),
                 battery_level: io.current_capacity,
                 absolute_battery_level: absolute_battery_level(
                     io.apple_raw_current_capacity,

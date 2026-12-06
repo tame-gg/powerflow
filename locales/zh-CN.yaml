@@ -1,72 +1,154 @@
-system_power: 系统功率
-power_flow: 功率流
-on_battery: 使用电池
-power_usage: 电量使用情况
-temperature: 温度
-temperature_desc: 当前电池温度
-battery_health: 电池健康
-battery_health_desc: 当前电池健康状态
-cycle_count: 循环次数
-cycle_count_desc: 总循环次数
-energy: 能量
-designed_capacity: 设计容量
-times: 次
-status:
-  charging_power: 充电功率
-  offline: 离线
-  on_battery: 电池供电
-  system_power: 系统功率
-  to_full: 充满
-  to_empty: 耗尽
-  fully_charged: 已充满
-  battery_in: 电池输入
-  power_loss: 损耗
-  screen_power: 屏幕
-  heatpipe_power: SoC
-  system_total: 整机
-  system_other: 其他
+nav:
+  label: 设备
+  history: 历史记录
+  settings: 设置
+
+node:
+  adapter: 适配器
+  battery: 电池
+  battery_in: 电池
+  system: 系统
+  screen: 屏幕
+  soc: SoC
+  fans: 风扇
+  other: 其他
+  device: 设备
+  loss: 适配器损耗
+  system_in: 输入功率
+
 flow:
-  screen_power: 屏幕功耗
-  heatpipe_power: SoC功耗
-  system_total: 系统总功耗
-  system_in: 系统总输入
-  battery_in: 电池充电功率
-  battery_out: 电池放电功率
-  power_loss: 损耗
-  adapter_power: 适配器功率
+  title: 功率流
+  idle: 当前没有耗电。
+
+headline:
+  charging: 由{adapter}供电。
+  an_adapter: 电源适配器
+  full: 已充满，由{adapter}供电。
+  on_battery: 正在使用电池。
+  until_full: '{time}后充满。'
+  left: '剩余{time}。'
+  full_at: '{time}充满。'
+  empty_at: '可用至{time}。'
+  estimating: 正在估算剩余时间。
+  toggle_time: 在剩余时间和时钟时间之间切换
+  offline: 离线。上次读数于{ago}。
+  updated: 更新于{ago}。
+
+usage:
+  title: 最近用电
+
+sensors:
+  fans: 风扇
+  fan: 风扇 {n}
+  fan_left: 左侧风扇
+  fan_right: 右侧风扇
+  rpm_of: '/ {max} rpm'
+  fan_note: 风扇没有功率传感器，因此按转速估算功耗。功耗随转速的三次方增长，每个风扇最高约 1 W。
+  raw: SMC 原始读数（{n}）
+  raw_note: 来自系统管理控制器（SMC）的实时读数。Apple 没有公开这些键名；已命名的项来自 Asahi Linux 和 Stats 应用，其余按键名显示。它们互有重叠，因此相加不等于总功耗。
+
+inside:
+  title: 「其他」的组成
+  tb_left: 雷雳端口（左侧）
+  tb_right: 雷雳端口（右侧）
+  tb_desc: 包括通过端口充电的配件
+  rest: 其余部分
+  rest_desc: 内存、存储、Wi-Fi、音频及其他芯片。Mac 不单独测量这些部件。
+
+rails:
+  PSTR: 系统总功耗
+  PDTR: 适配器输入
+  PPBR: 电池
+  PHPC: SoC（热管）
+  PDBR: 屏幕背光
+  PU1R: 左侧雷雳端口
+  PU2R: 右侧雷雳端口
+  PMVR: 3.8 V 供电轨
+
+battery:
+  title: 电池
+  health: 健康度
+  of_design: '{max} / {design} mAh'
+  charge: 电量
+  cycles: 循环次数
+  temperature: 温度
+  adapter: 适配器
+  adapter_rating: '{v} V，{a} A'
+
+status:
+  offline: 离线
+  connected: 已连接
+  on_battery: 电池供电
+  charging: 充电中
+  fully_charged: 已充满
+
+popover:
+  coming_in: 输入
+  in_use: 使用中
+  open: 打开 Powerflow
+
+history:
+  title: 充电历史
+  empty_title: 还没有充电记录
+  empty_body: 为 Mac 或已配对的 iPhone 接上电源。每次充电结束后，Powerflow 会在此记录。
+  pick: 选择一次充电以查看充电曲线。
+  range: '{from}% 至 {to}%'
+  charged: 从 {from}% 充至 {to}%
+  with: 使用{adapter}，{date}。
+  duration: 时长
+  avg_power: 平均功率
+  peak_power: 峰值功率
+  rate: 充电速度
+  rate_value: '每分钟 {rate}%'
+  avg_temp: 平均温度
+  peak_temp: 峰值温度
+  curve: 充电曲线
+  battery_level: 电量
+  system_in: 输入功率
+  battery_power: 电池充电
+  system_load: 系统负载
+  export: 导出 JSON
+  delete: 删除
+  error: '无法加载此记录：{error}'
+  unknown_device: 未知设备
+
 settings:
+  title: 设置
   appearance: 外观
   theme: 主题
-  theme_desc: 更改应用程序的主题
+  theme_desc: 跟随 macOS 或手动选择
+  theme_system: 跟随系统
   theme_light: 浅色
   theme_dark: 深色
-  theme_system: 跟随系统
   language: 语言
-  language_desc: 设置应用程序的语言
-  auto: 自动
   animations: 动画
-  animations_desc: 显示功率变化的平滑过渡效果
-  update_and_monitoring: 更新与监控
-  update_frequency: 更新频率
-  update_frequency_desc: 电力数据刷新频率
-  background_monitoring: 后台监控
-  background_monitoring_desc: 在后台运行应用程序
-  status_bar: 状态栏
-  status_bar_desc: 状态栏中显示的信息类型
-  heatpipe_power: SoC功率
-  screen_power: 屏幕功率
-  system_total: 系统总功率
-  show_charging_power: 显示充电功率
-  show_charging_power_desc: 在充电时显示充电功率而非系统功率
+  animations_desc: 读数平滑过渡，功率流中显示流动的点
+  monitoring: 监控
+  update_frequency: 更新间隔
+  update_frequency_desc: Powerflow 读取功率数据的频率
+  background_monitoring: 在后台保持运行
+  background_monitoring_desc: 关闭窗口后仍会记录充电
+  menu_bar: 菜单栏
+  status_bar_visible: 在菜单栏中显示
+  status_bar_visible_desc: 在时钟旁显示功率读数和快速视图
+  status_bar_hidden_desc: 已隐藏。Powerflow 会保留程序坞图标，可从那里打开
+  status_bar: 读数
+  status_bar_desc: 菜单栏图标旁显示的数值
+  system_total: 系统
+  screen_power: 屏幕
+  heatpipe_power: SoC
+  show_charging_power: 接通电源时显示充电功率
+  show_charging_power_desc: 菜单栏改为显示来自适配器的输入功率
   about: 关于
-  build: 构建
-  license: 许可证
-  author: 作者
+  about_desc: 看清 Mac 的电都用在了哪里。tame.gg 项目，MIT 许可证。
   version: 版本
+  build: 构建
+  view_commit: 在 GitHub 上查看
+  source: 源代码
 
 time:
-  minute: 分钟
-  hour: 小时
+  h: 小时
+  min: 分钟
 
 time_ago_options:
   day_future: 现在|明天|{n} 天后

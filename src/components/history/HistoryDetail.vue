@@ -1,211 +1,151 @@
 <script setup lang="ts">
 import type { ChargingHistory, ChargingHistoryDetail } from '@/bindings'
-import type { ChartSeries } from '@/components/kestrel/Chart.vue'
+import type { TimeSeries } from '@/components/chart/TimeChart.vue'
 import { commands } from '@/bindings'
 import { useHistory } from '@/composables/useHistory'
-import { shortEnDistanceLocale } from '@/lib/format'
+import { duration } from '@/lib/time'
 import { save } from '@tauri-apps/plugin-dialog'
 import { create } from '@tauri-apps/plugin-fs'
 import { error as logerror } from '@tauri-apps/plugin-log'
-import { format, formatDuration, intervalToDuration } from 'date-fns'
-import { Download, Ellipsis, Gauge, Thermometer, Timer, Trash2 } from 'lucide-vue-next'
+import { format } from 'date-fns'
+import { Download, Trash2 } from 'lucide-vue-next'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps<ChargingHistory>()
 const { selectedItem, history } = useHistory()
+const { t } = useI18n()
 
 const isLoading = ref(true)
-const error = ref()
-const data = asyncComputed(
-  () => commands.getDetailById(props.id)
-    .then((r) => {
-      if (r.status === 'error') {
-        error.value = r.error
-        logerror(r.error)
-        return {} as ChargingHistoryDetail
-      }
-      return r.data
-    }),
-  {} as ChargingHistoryDetail,
+const error = ref<string>()
+const data = computedAsync(
+  () => commands.getDetailById(props.id).then((r) => {
+    if (r.status === 'error') {
+      error.value = r.error
+      logerror(r.error)
+      return null
+    }
+    error.value = undefined
+    return r.data
+  }),
+  null as ChargingHistoryDetail | null,
   isLoading,
 )
 
 async function exportData() {
   const path = await save({
-    title: 'Export Data',
-    filters: [
-      {
-        name: 'Json Filter',
-        extensions: ['json'],
-      },
-    ],
+    title: t('history.export'),
+    defaultPath: `powerflow-${format(props.timestamp * 1000, 'yyyy-MM-dd-HHmm')}.json`,
+    filters: [{ name: 'JSON', extensions: ['json'] }],
   })
-
-  if (path) {
-    const file = await create(path)
-    await file.write(new TextEncoder().encode(JSON.stringify(data.value)))
-    await file.close()
-  }
+  if (!path)
+    return
+  const file = await create(path)
+  await file.write(new TextEncoder().encode(JSON.stringify(data.value)))
+  await file.close()
 }
 
-const inactive = ref(new Set<string>())
-function toggle(name: string) {
-  const next = new Set(inactive.value)
-  next.has(name) ? next.delete(name) : next.add(name)
-  inactive.value = next
+async function remove() {
+  await commands.deleteHistoryById(props.id)
+  selectedItem.value = null
+  history.update()
 }
 
-// Kestrel accent per reading (src/assets/theme.css)
-const curveSeries = computed<ChartSeries[]>(() => {
-  const curve = data.value.curve ?? []
+const series = computed<TimeSeries[]>(() => {
+  const curve = data.value?.curve ?? []
+  const col = (k: 'systemIn' | 'batteryPower' | 'systemLoad' | 'absoluteBatteryLevel') => curve.map(d => d[k])
   return [
-    { name: 'System In', key: 'systemIn', color: 'var(--adapter)', unit: 'W' },
-    { name: 'Battery Power', key: 'batteryPower', color: 'var(--charge)', unit: 'W' },
-    { name: 'System Load', key: 'systemLoad', color: 'var(--system)', unit: 'W' },
-    { name: 'Battery Level', key: 'absoluteBatteryLevel', color: 'var(--screen)', unit: '%' },
-  ].map(({ key, ...s }) => ({
-    ...s,
-    values: curve.map(d => d[key as keyof typeof d] as number),
-    inactive: inactive.value.has(s.name),
-  }))
+    { key: 'level', name: t('history.battery_level'), color: 'var(--battery)', values: col('absoluteBatteryLevel'), axis: 'pct', dashed: true },
+    { key: 'in', name: t('history.system_in'), color: 'var(--adapter)', values: col('systemIn') },
+    { key: 'battery', name: t('history.battery_power'), color: 'var(--soc)', values: col('batteryPower').map(v => Math.max(0, v)) },
+    { key: 'load', name: t('history.system_load'), color: 'var(--other)', values: col('systemLoad') },
+  ]
 })
-const curveLabels = computed(() => (data.value.curve ?? []).map(d => format(d.lastUpdate * 1000, 'HH:mm')))
+const labels = computed(() => (data.value?.curve ?? []).map(d => format(d.lastUpdate * 1000, 'HH:mm')))
+
+const facts = computed(() => {
+  const d = data.value
+  if (!d)
+    return []
+  return [
+    { k: t('history.duration'), v: duration(props.chargingTime, t) },
+    { k: t('history.avg_power'), v: `${d.avg.adapterPower.toFixed(1)} W` },
+    { k: t('history.peak_power'), v: `${d.peak.adapterPower.toFixed(1)} W` },
+    { k: t('history.rate'), v: t('history.rate_value', { rate: ((props.endLevel - props.fromLevel) / Math.max(1, props.chargingTime) * 60).toFixed(2) }) },
+    { k: t('history.avg_temp'), v: `${d.avg.temperature.toFixed(1)} °C` },
+    { k: t('history.peak_temp'), v: `${d.peak.temperature.toFixed(1)} °C` },
+  ]
+})
 </script>
 
 <template>
   <div class="h-full overflow-y-auto">
-    <div v-if="isLoading" class="grid h-full w-full place-items-center">
-      <span class="scan h-px w-40" />
+    <div v-if="isLoading" class="flex flex-col gap-4 p-6">
+      <div class="placeholder h-8 w-72" />
+      <div class="placeholder h-16" />
+      <div class="placeholder h-56" />
     </div>
-    <div v-else-if="error" class="empty-state">
-      <span class="wordmark nosig">Error</span>
+
+    <div v-else-if="error || !data" class="grid h-full place-content-center gap-2 px-8 text-center">
       <p class="text-danger">
-        {{ error }}
+        {{ $t('history.error', { error: error ?? '' }) }}
       </p>
     </div>
-    <div v-else class="pb-6">
-      <!-- Kestrel .read header -->
-      <header class="flex items-start justify-between gap-4 px-4 pb-3 pt-4">
+
+    <article v-else class="flex flex-col gap-6 p-6 animate-rise">
+      <header class="flex flex-wrap items-start justify-between gap-4">
         <div class="min-w-0">
-          <h1 class="readout truncate text-[28px] leading-8">
-            {{ name || 'Unknown' }}
-          </h1>
-          <h2 class="mt-1 truncate text-[11px] text-fg-3">
-            with {{ adapterName }}
+          <h2 class="display text-[24px] font-medium leading-tight">
+            {{ $t('history.charged', { from: fromLevel, to: endLevel }) }}
           </h2>
+          <p class="mt-1 text-ink-2">
+            {{ name || $t('history.unknown_device') }}.
+            {{ $t('history.with', { adapter: adapterName || $t('headline.an_adapter'), date: format(timestamp * 1000, 'PPp') }) }}
+          </p>
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger class="winctl" aria-label="More">
-            <Ellipsis :size="14" :stroke-width="2" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            :side-offset="6"
-            align="end"
-          >
-            <DropdownMenuItem
-              @click="exportData"
-            >
-              <Download />
-              Export Data
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              class="text-danger focus:bg-danger/10 focus:text-danger [&>svg]:text-danger"
-              @click="() => {
-                commands.deleteHistoryById(id)
-                selectedItem = null
-                history.update()
-              }"
-            >
-              <Trash2 />
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div class="flex shrink-0 gap-2">
+          <button class="action" @click="exportData">
+            <Download :size="13" :stroke-width="2" />{{ $t('history.export') }}
+          </button>
+          <button class="action danger" @click="remove">
+            <Trash2 :size="13" :stroke-width="2" />{{ $t('history.delete') }}
+          </button>
+        </div>
       </header>
 
-      <!-- Kestrel .tiles -->
-      <section class="tiles" style="--cols: 3">
-        <div class="tile" style="--accent: var(--charge)">
-          <div class="k caption">
-            <Timer :size="12" :stroke-width="2" />Duration
-          </div>
-          <div class="v num">
-            {{ formatDuration(
-              intervalToDuration({
-                start: timestamp * 1000,
-                end: timestamp * 1000 + chargingTime * 1000,
-              }),
-              { format: ['hours', 'minutes'], locale: shortEnDistanceLocale },
-            )
-            }}
-          </div>
-          <div class="s num">
-            {{ format(timestamp * 1000, 'yyyy-MM-dd HH:mm') }}
-          </div>
+      <dl class="grid grid-cols-3 gap-x-6 gap-y-4">
+        <div v-for="f in facts" :key="f.k" class="flex flex-col gap-0.5">
+          <dt class="text-xs text-ink-3">
+            {{ f.k }}
+          </dt>
+          <dd class="display m-0 text-[17px] font-medium">
+            {{ f.v }}
+          </dd>
         </div>
-        <div class="tile" style="--accent: var(--adapter)">
-          <div class="k caption">
-            <Gauge :size="12" :stroke-width="2" />Avg Power
-          </div>
-          <div class="v num">
-            {{ data.avg.adapterPower.toFixed(1) }}W
-          </div>
-          <div class="s">
-            Peak <span class="num">{{ data.peak.adapterPower.toFixed(1) }}W</span>
-          </div>
-        </div>
-        <div class="tile" style="--accent: var(--temp)">
-          <div class="k caption">
-            <Thermometer :size="12" :stroke-width="2" />Charging rate
-          </div>
-          <div class="v num">
-            {{ ((endLevel - fromLevel) / chargingTime * 60).toFixed(2) }}%/min
-          </div>
-          <div class="s">
-            Avg Temp <span class="num">{{ data.avg.temperature.toFixed(1) }}°C</span>
-          </div>
-        </div>
-      </section>
+      </dl>
 
-      <section class="border-b border-line px-4 pb-3">
-        <header class="flex h-10 items-center justify-between gap-4">
-          <span class="caption">Charging Curve</span>
-          <Legend :items="curveSeries" @toggle="toggle" />
+      <section class="pane flex flex-col gap-3 p-4">
+        <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h3 class="display text-[15px] font-medium">
+            {{ $t('history.curve') }}
+          </h3>
+          <ul class="flex flex-wrap gap-x-3 text-xs text-ink-2">
+            <li v-for="s in series" :key="s.key" class="flex items-center gap-1.5">
+              <i
+                class="block w-2.5"
+                :class="s.dashed ? 'h-0 border-t-2 border-dashed' : 'h-0.5 rounded-full'"
+                :style="s.dashed ? { borderColor: s.color } : { background: s.color }"
+              />
+              {{ s.name }}
+            </li>
+          </ul>
         </header>
-        <Chart
+        <TimeChart
           class="h-[220px]"
-          :series="curveSeries"
-          :labels="curveLabels"
-          :format="(v: number) => v.toFixed(0)"
+          :series="series"
+          :labels="labels"
+          show-pct-axis
         />
       </section>
-
-      <section class="px-4">
-        <header class="flex h-10 items-center">
-          <span class="caption">Additional Detail</span>
-        </header>
-        <!-- Kestrel .facts with dotted leaders -->
-        <dl class="facts max-w-sm text-xs">
-          <div>
-            <dt>Temperature Peak</dt>
-            <dd class="num">
-              {{ data.peak.temperature.toFixed(1) }}°C
-            </dd>
-          </div>
-          <div>
-            <dt>Adapter Power Peak</dt>
-            <dd class="num">
-              {{ data.peak.adapterPower.toFixed(1) }}W
-            </dd>
-          </div>
-          <div>
-            <dt>Adapter Watts</dt>
-            <dd class="num">
-              {{ data.peak.adapterWatts }}W ({{ data.peak.adapterVoltage }}V, {{ data.peak.adapterAmperage }}A)
-            </dd>
-          </div>
-        </dl>
-      </section>
-    </div>
+    </article>
   </div>
 </template>

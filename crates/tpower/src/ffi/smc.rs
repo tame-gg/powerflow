@@ -15,11 +15,21 @@ const KERNEL_INDEX_SMC: i32 = 2;
 // SMC CMD values
 const CMD_READ_BYTES: u8 = 5;
 const CMD_WRITE_BYTES: u8 = 6;
+const CMD_READ_INDEX: u8 = 8;
 const CMD_READ_KEYINFO: u8 = 9;
 
 const SMC_SENSORS: [&str; 11] = [
     "PPBR", "PDTR", "PSTR", "PHPC", "PDBR", "B0FC", "SBAR", "CHCC", "B0TE", "B0TF", "TB0T",
 ];
+
+/// Fans have no power rail of their own, so their draw is estimated from
+/// speed. Fan power scales with the cube of speed (fan affinity laws); 1 W at
+/// full speed per fan matches what macpow uses and what the 5 V rail shows on
+/// a 16" M1 Pro with both fans pinned at maximum.
+pub const FAN_MAX_WATTS: f32 = 1.0;
+
+/// SMC "P" keys that hold power limits or budgets rather than live readings.
+const NOT_LIVE_POWER: [&str; 2] = ["PHPB", "PHPV"];
 
 pub trait SMCReadSensor {
     fn read_sensor(&mut self) -> SMCPowerData;
@@ -27,7 +37,7 @@ pub trait SMCReadSensor {
 
 impl SMCReadSensor for SMCConnection {
     fn read_sensor(&mut self) -> SMCPowerData {
-        SMC_SENSORS
+        let mut data = SMC_SENSORS
             .into_iter()
             .fold(SMCPowerData::default(), |mut acc, key| {
                 if let Ok(Some(val)) = self.read_key(key).map(|v| v.value()) {
@@ -48,8 +58,111 @@ impl SMCReadSensor for SMCConnection {
                     }
                 }
                 acc
-            })
+            });
+        data.fans = self.read_fans();
+        data.rails = self.read_rails();
+        data
     }
+}
+
+impl SMCConnection {
+    fn read_f32(&mut self, key: &str) -> Option<f32> {
+        self.read_key(key).ok().and_then(|v| v.value()).filter(|v| v.is_finite())
+    }
+
+    /// Speed of each fan, with an estimated draw. Empty on fanless Macs.
+    pub fn read_fans(&mut self) -> Vec<FanReading> {
+        let count = self.read_f32("FNum").unwrap_or(0.0) as usize;
+        (0..count.min(8))
+            .filter_map(|i| {
+                let rpm = self.read_f32(&format!("F{i}Ac"))?;
+                let min_rpm = self.read_f32(&format!("F{i}Mn")).unwrap_or(0.0);
+                let max_rpm = self.read_f32(&format!("F{i}Mx")).unwrap_or(0.0);
+                let ratio = if max_rpm > 0.0 {
+                    (rpm / max_rpm).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                Some(FanReading {
+                    rpm,
+                    min_rpm,
+                    max_rpm,
+                    power: FAN_MAX_WATTS * ratio.powi(3),
+                })
+            })
+            .collect()
+    }
+
+    /// Every live power reading the SMC exposes ("P" keys stored as floats),
+    /// largest first. Which keys exist differs by Mac; most are undocumented,
+    /// so they are reported by key rather than given guessed names.
+    pub fn read_rails(&mut self) -> Vec<PowerRail> {
+        if self.power_keys.is_none() {
+            self.power_keys = Some(self.discover_power_keys());
+        }
+        let keys = self.power_keys.clone().unwrap_or_default();
+        let mut rails: Vec<PowerRail> = keys
+            .into_iter()
+            .filter_map(|key| {
+                let watts = self.read_f32(&key)?;
+                (watts.abs() >= 0.005).then_some(PowerRail { key, watts })
+            })
+            .collect();
+        rails.sort_by(|a, b| b.watts.total_cmp(&a.watts));
+        rails
+    }
+
+    fn discover_power_keys(&mut self) -> Vec<String> {
+        let Ok(count) = self.read_key("#KEY").map(|v| {
+            u32::from_be_bytes([v.bytes[0], v.bytes[1], v.bytes[2], v.bytes[3]])
+        }) else {
+            return Vec::new();
+        };
+        let mut keys = Vec::new();
+        for index in 0..count.min(8192) {
+            let input = SMCKeyData {
+                data8: CMD_READ_INDEX,
+                data32: index,
+                ..Default::default()
+            };
+            let Ok(output) = self.call(KERNEL_INDEX_SMC, &input) else {
+                continue;
+            };
+            let bytes = u32_to_bytes(output.key);
+            if bytes[0] != b'P' || !bytes.iter().all(u8::is_ascii_alphanumeric) {
+                continue;
+            }
+            let Ok(info) = self.get_key_info(output.key) else {
+                continue;
+            };
+            let key = String::from_utf8_lossy(&bytes).into_owned();
+            if &u32_to_bytes(info.data_type) == b"flt " && !NOT_LIVE_POWER.contains(&key.as_str()) {
+                keys.push(key);
+            }
+        }
+        log::info!("found {} SMC power keys", keys.len());
+        keys
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct FanReading {
+    pub rpm: f32,
+    pub min_rpm: f32,
+    pub max_rpm: f32,
+    /// Estimated watts, see [`FAN_MAX_WATTS`]
+    pub power: f32,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct PowerRail {
+    /// Four-character SMC key, e.g. "PSTR"
+    pub key: String,
+    pub watts: f32,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -67,11 +180,20 @@ pub struct SMCPowerData {
     pub time_to_empty: f32,
     pub time_to_full: f32,
     pub temperature: f32,
+    #[serde(default)]
+    pub fans: Vec<FanReading>,
+    #[serde(default)]
+    pub rails: Vec<PowerRail>,
 }
 
 impl SMCPowerData {
     pub fn is_charging(&self) -> bool {
         self.charging_status > f32::EPSILON
+    }
+
+    /// Estimated draw of all fans together.
+    pub fn fan_power(&self) -> f32 {
+        self.fans.iter().map(|f| f.power).sum()
     }
 }
 
@@ -254,6 +376,8 @@ impl SMCVal {
 pub struct SMCConnection {
     conn: io_connect_t,
     key_info_cache: HashMap<u32, KeyInfo>,
+    /// Live power keys found on this Mac, discovered on first read.
+    power_keys: Option<Vec<String>>,
 }
 
 impl SMCConnection {
@@ -302,6 +426,7 @@ impl SMCConnection {
         Ok(SMCConnection {
             conn,
             key_info_cache: HashMap::with_capacity(100),
+            power_keys: None,
         })
     }
 

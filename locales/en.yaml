@@ -1,76 +1,154 @@
-system_power: System Power
-power_flow: Power Flow
-on_battery: On Battery
-power_usage: Power Usage
-temperature: Temperature
-temperature_desc: Current battery temperature
-battery_health: Battery Health
-battery_health_desc: Current battery health
-cycle_count: Cycle Count
-cycle_count_desc: Total number of cycles
-energy: Energy
-designed_capacity: Designed Capacity
-times: times
+nav:
+  label: Devices
+  history: History
+  settings: Settings
 
-status:
-  on_battery: On Battery
-  offline: offline
-  charging_power: Charging Power
-  system_power: System Power
-  to_full: to full
-  to_empty: to empty
-  fully_charged: Fully Charged
-  battery_in: Battery In
-  power_loss: Power Loss
-  screen_power: Screen
-  heatpipe_power: SoC
-  system_total: System
-  system_other: Other
+node:
+  adapter: Adapter
+  battery: Battery
+  battery_in: Battery
+  system: System
+  screen: Screen
+  soc: SoC
+  fans: Fans
+  other: Other
+  device: Device
+  loss: Adapter loss
+  system_in: Power in
 
 flow:
-  screen_power: Screen Power
-  heatpipe_power: SoC Power
-  system_total: System Total
-  system_in: System In
-  battery_in: Battery In
-  battery_out: Battery Out
-  power_loss: Power Loss
-  adapter_power: Adapter Power
+  title: Power flow
+  idle: Nothing is drawing power right now.
+
+headline:
+  charging: Coming in from the {adapter}.
+  an_adapter: power adapter
+  full: Fully charged and running on the {adapter}.
+  on_battery: Running on battery.
+  until_full: '{time} until full.'
+  left: '{time} left.'
+  full_at: Full at {time}.
+  empty_at: Lasts until {time}.
+  estimating: Estimating time remaining.
+  toggle_time: Switch between time remaining and clock time
+  offline: Offline. Last reading {ago}.
+  updated: Updated {ago}.
+
+usage:
+  title: Recent usage
+
+sensors:
+  fans: Fans
+  fan: Fan {n}
+  fan_left: Left fan
+  fan_right: Right fan
+  rpm_of: 'of {max} rpm'
+  fan_note: Fans have no power sensor, so their draw is estimated from speed. It rises with the cube of speed, up to about 1 W per fan.
+  raw: Raw SMC readings ({n})
+  raw_note: Live readings from the system management controller. Apple doesn't document these keys; the named ones come from Asahi Linux and the Stats app. The rest are shown by key. They overlap, so they don't add up to the total.
+
+inside:
+  title: Inside Other
+  tb_left: Thunderbolt ports, left
+  tb_right: Thunderbolt ports, right
+  tb_desc: Includes accessories charging from the port
+  rest: Everything else
+  rest_desc: Memory, storage, Wi-Fi, audio and other chips. The Mac doesn't measure these separately.
+
+rails:
+  PSTR: System total
+  PDTR: Adapter input
+  PPBR: Battery
+  PHPC: SoC (heat pipe)
+  PDBR: Display backlight
+  PU1R: Thunderbolt left
+  PU2R: Thunderbolt right
+  PMVR: 3.8 V supply rail
+
+battery:
+  title: Battery
+  health: Health
+  of_design: '{max} of {design} mAh'
+  charge: Charge
+  cycles: Cycles
+  temperature: Temperature
+  adapter: Adapter
+  adapter_rating: '{v} V, {a} A'
+
+status:
+  offline: Offline
+  connected: Connected
+  on_battery: On battery
+  charging: Charging
+  fully_charged: Fully charged
+
+popover:
+  coming_in: coming in
+  in_use: in use
+  open: Open Powerflow
+
+history:
+  title: Charging history
+  empty_title: No charging sessions yet
+  empty_body: Plug in your Mac or a paired iPhone. Powerflow records each session here when it ends.
+  pick: Pick a session to see its charging curve.
+  range: '{from}% to {to}%'
+  charged: Charged from {from}% to {to}%
+  with: With the {adapter}, {date}.
+  duration: Duration
+  avg_power: Average power
+  peak_power: Peak power
+  rate: Charge rate
+  rate_value: '{rate}% per min'
+  avg_temp: Average temperature
+  peak_temp: Peak temperature
+  curve: Charging curve
+  battery_level: Battery level
+  system_in: Power in
+  battery_power: Into battery
+  system_load: System load
+  export: Export JSON
+  delete: Delete
+  error: 'Couldn''t load this session: {error}'
+  unknown_device: Unknown device
 
 settings:
+  title: Settings
   appearance: Appearance
   theme: Theme
+  theme_desc: Follow macOS or choose one
+  theme_system: System
   theme_light: Light
   theme_dark: Dark
-  theme_system: System
-  theme_desc: Change the theme of the app
   language: Language
-  language_desc: Set the language of the app
-  auto: Auto
   animations: Animations
-  animations_desc: Show smooth transitions for changing power
-  update_and_monitoring: Update & Monitoring
-  update_frequency: Update Frequency
-  update_frequency_desc: How often to refresh power data
-  background_monitoring: Background Monitoring
-  background_monitoring_desc: Keep the app running in the background
-  status_bar: Status Bar
-  status_bar_desc: What kind of information to show in the status bar
-  system_total: System Total
-  screen_power: Screen Power
-  heatpipe_power: Heatpipe Power
-  show_charging_power: Show Charging Power
-  show_charging_power_desc: When charging, show the charging power instead of the system power
+  animations_desc: Ease readings between updates and move dots along the flow
+  monitoring: Monitoring
+  update_frequency: Update interval
+  update_frequency_desc: How often Powerflow reads power data
+  background_monitoring: Keep running in the background
+  background_monitoring_desc: Charging sessions keep recording while the window is closed
+  menu_bar: Menu bar
+  status_bar_visible: Show in menu bar
+  status_bar_visible_desc: Power reading and quick view next to the clock
+  status_bar_hidden_desc: Hidden. Powerflow keeps a Dock icon so you can open it from there
+  status_bar: Reading
+  status_bar_desc: The figure shown next to the menu bar icon
+  system_total: System
+  screen_power: Screen
+  heatpipe_power: SoC
+  show_charging_power: Show charging power while plugged in
+  show_charging_power_desc: Swap the menu bar figure for the power coming in from the adapter
   about: About
-
+  about_desc: See where your Mac's power goes. A tame.gg project, MIT license.
   version: Version
   build: Build
-  license: License
-  author: Author
+  view_commit: View on GitHub
+  source: Source code
 
 time:
-  minute: minute|minute|minutes
-  hour: minute|hour|hours
+  h: h
+  min: min
 
 time_ago_options:
   day_future: in 0 days|tomorrow|in {n} days

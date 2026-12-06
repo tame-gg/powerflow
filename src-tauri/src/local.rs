@@ -7,7 +7,7 @@ use tauri_plugin_pinia::ManagerExt;
 use tauri_specta::Event;
 use tokio::{select, sync::mpsc, time};
 use tpower::{
-    ffi::smc::{SMCConnection, SMCPowerData, SMCReadSensor},
+    ffi::smc::{FanReading, PowerRail, SMCConnection, SMCPowerData, SMCReadSensor},
     provider::{get_mac_ioreg, NormalizedData, NormalizedResource},
 };
 
@@ -53,6 +53,12 @@ impl PowerUpdatedEvent {
 #[serde(rename_all = "camelCase")]
 pub struct PowerTickEvent {
     pub data: NormalizedResource,
+    /// Live-only detail for this Mac. Kept off NormalizedResource so charging
+    /// history doesn't store it with every sample.
+    #[serde(default)]
+    pub fans: Vec<FanReading>,
+    #[serde(default)]
+    pub rails: Vec<PowerRail>,
 }
 
 fn emit_local_power_tick<R: Runtime>(
@@ -90,6 +96,7 @@ fn emit_local_power_tick<R: Runtime>(
                     adapter_power: smc.delivery_rate,
                     brightness_power: smc.brightness,
                     heatpipe_power: smc.heatpipe,
+                    fan_power: smc.fan_power(),
                     temperature: smc.temperature,
                     ..Default::default()
                 },
@@ -98,7 +105,12 @@ fn emit_local_power_tick<R: Runtime>(
         }
     };
 
-    if let Err(e) = (PowerTickEvent { data }).emit(app) {
+    let tick = PowerTickEvent {
+        data,
+        fans: smc.fans.clone(),
+        rails: smc.rails.clone(),
+    };
+    if let Err(e) = tick.emit(app) {
         log::warn!("failed to emit PowerTickEvent: {e}");
     }
 }
@@ -131,7 +143,7 @@ pub fn start_sender<R: Runtime>(
         .unwrap_or(StatusBarItem::System);
     let mut show_charging = app
         .pinia()
-        .try_get::<bool>("preference", "showCharging")
+        .try_get::<bool>("preference", "statusBarShowCharging")
         .unwrap_or(true);
 
     async_runtime::spawn(async move {

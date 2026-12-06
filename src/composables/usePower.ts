@@ -1,4 +1,4 @@
-import type { InterfaceType, NormalizedResource } from '@/bindings'
+import type { FanReading, InterfaceType, NormalizedResource, PowerRail } from '@/bindings'
 import type { Reactive } from 'vue'
 import { events } from '@/bindings'
 import { useDocumentVisibility } from '@vueuse/core'
@@ -16,11 +16,15 @@ export interface StatisticData {
   'Battery Level': number
   'Screen Power'?: number
   'Heatpipe Power'?: number
+  'Fan Power'?: number
 }
 
 interface RawPowerData {
   data: NormalizedResource
   statistics: StatisticData[]
+  /** Live per-fan readings and SMC power rails; this Mac only */
+  fans?: FanReading[]
+  rails?: PowerRail[]
 }
 
 function trimStatistics(statistics: StatisticData[]) {
@@ -31,12 +35,16 @@ function trimStatistics(statistics: StatisticData[]) {
 const localPowerData: Reactive<RawPowerData> = reactive({
   data: {} as NormalizedResource,
   statistics: [],
+  fans: [],
+  rails: [],
 })
 
 let localUpdateCount = 0
 
-events.powerTickEvent.listen(async ({ payload: { data } }) => {
+events.powerTickEvent.listen(async ({ payload: { data, fans, rails } }) => {
   localPowerData.data = data
+  localPowerData.fans = fans ?? []
+  localPowerData.rails = rails ?? []
 
   localUpdateCount++
   if (localUpdateCount < LOCAL_UPDATE_INTERVAL)
@@ -52,6 +60,7 @@ events.powerTickEvent.listen(async ({ payload: { data } }) => {
     'Battery Level': data.batteryLevel,
     'Screen Power': data.brightnessPower,
     'Heatpipe Power': data.heatpipePower,
+    'Fan Power': data.fanPower ?? 0,
   })
 })
 
@@ -105,6 +114,8 @@ function getOrCreateDeviceData(udid: string): RemotePowerData {
 
 events.deviceEvent.listen(({ payload }) => {
   const deviceData = getOrCreateDeviceData(payload.udid)
+  if (payload.name)
+    deviceData.name = payload.name
 
   if (payload.action === 'Attached') {
     deviceData.interface.add(payload.interface)
@@ -131,6 +142,8 @@ export function usePower() {
     isLoading: Object.keys(currentPower.value.data).length === 0 || vis.value === 'hidden',
     isRemote: tab.value !== 'local',
     statistics: currentPower.value.statistics,
+    fans: currentPower.value.fans ?? [],
+    rails: currentPower.value.rails ?? [],
   }))
 }
 

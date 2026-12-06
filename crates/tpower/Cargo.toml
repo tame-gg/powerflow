@@ -1,6 +1,6 @@
 [package]
 name = "tpower"
-version = "0.2.5-macos27"
+version = "2026.49.1"
 edition = "2021"
 
 [features]
