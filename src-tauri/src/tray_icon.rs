@@ -6,8 +6,9 @@ use std::{
 use tauri::{
     menu::{MenuBuilder, MenuItemBuilder},
     tray::{MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    ActivationPolicy, Manager, Runtime,
+    ActivationPolicy, AppHandle, Manager, Runtime,
 };
+use objc2_app_kit::NSWindow;
 use tauri_plugin_nspopover::{AppExt, WindowExt as _};
 use tauri_plugin_pinia::ManagerExt;
 use tauri_specta::Event;
@@ -110,6 +111,13 @@ pub fn setup_tray_icon<R: Runtime>(app: &impl Manager<R>) -> tauri::Result<()> {
             }
             if let Err(e) = tray.set_visible(visible) {
                 log::warn!("failed to set menu bar icon visibility: {e}");
+                return;
+            }
+            if visible {
+                // Showing the icon creates a new status item, so the popover
+                // has to be anchored to its new button.
+                let app = handle.clone();
+                let _ = handle.run_on_main_thread(move || attach_popover(&app));
             }
         }
     });
@@ -118,7 +126,31 @@ pub fn setup_tray_icon<R: Runtime>(app: &impl Manager<R>) -> tauri::Result<()> {
         tray_icon.set_title(Some(event.payload.0)).unwrap();
     });
 
-    app.popover_window().unwrap().to_popover();
+    // With the icon hidden there is no status item to anchor the popover to
+    // (and the plugin unwraps it), so attach it once the icon is shown.
+    if visible {
+        attach_popover(app.app_handle());
+    }
 
     Ok(())
+}
+
+/// Turn the popover window into an NSPopover anchored to the menu bar icon.
+/// Must run on the main thread, with the tray icon visible.
+fn attach_popover<R: Runtime>(app: &AppHandle<R>) {
+    let Some(window) = app.popover_window() else {
+        log::warn!("popover window missing; menu bar popover not attached");
+        return;
+    };
+    // The plugin unwraps the window's content view; skip rather than abort.
+    let has_content_view = window
+        .ns_window()
+        .ok()
+        .and_then(|w| unsafe { (w as *mut NSWindow).as_ref() })
+        .is_some_and(|w| w.contentView().is_some());
+    if !has_content_view {
+        log::warn!("popover window has no content view; menu bar popover not attached");
+        return;
+    }
+    window.to_popover();
 }
