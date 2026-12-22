@@ -1,3 +1,5 @@
+<a href="https://tame.gg/projects/powerflow"><img src="docs/images/banner.svg" width="100%" alt="Powerflow: see where your Mac's power goes. 96 watts flow into the battery, chip, screen and fans."></a>
+
 # Powerflow
 
 See where your Mac's power goes, from the menu bar.
