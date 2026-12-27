@@ -160,9 +160,15 @@ pub fn create_specta() -> tauri_specta::Builder {
     builder
 }
 
+// Closing the last window normally keeps the tray alive. Allow Sparkle to relaunch.
+static UPDATING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 pub fn run() {
     let specta = create_specta();
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(all(target_os = "macos", feature = "sparkle"))]
+    let builder = builder.plugin(tauri_plugin_sparkle_updater::init());
+    let app = builder
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -181,6 +187,17 @@ pub fn run() {
         .menu(setup_menu)
         .on_window_event(handle_window_event)
         .setup(move |app| {
+            #[cfg(all(target_os = "macos", feature = "sparkle"))]
+            {
+                use tauri_plugin_sparkle_updater::SparkleUpdaterExt;
+                if let Some(updater) = app.handle().sparkle_updater() {
+                    updater.set_event_callback(Some(std::sync::Arc::new(|event, _| {
+                        if event == "sparkle://will-relaunch-application" {
+                            UPDATING.store(true, std::sync::atomic::Ordering::Release);
+                        }
+                    })));
+                }
+            }
             specta.mount_events(app);
 
             setup_database(app.handle().clone());
@@ -201,7 +218,9 @@ pub fn run() {
     app.run(|app, event| match event {
         // prevent app from exiting when all windows are closed
         RunEvent::ExitRequested { api, .. } => {
-            api.prevent_exit();
+            if !UPDATING.load(std::sync::atomic::Ordering::Acquire) {
+                api.prevent_exit();
+            }
         }
         RunEvent::Reopen {
             has_visible_windows,

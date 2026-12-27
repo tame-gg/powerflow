@@ -40,20 +40,32 @@ fn display_version() -> String {
 
 pub fn setup_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     app.on_menu_event(move |app, event| {
+        #[cfg(all(target_os = "macos", feature = "sparkle"))]
+        if event.id.0 == "check_updates" {
+            use tauri_plugin_sparkle_updater::SparkleUpdaterExt;
+            if let Some(updater) = app.sparkle_updater() {
+                if let Err(err) = updater.check_for_updates() {
+                    log::error!("Update check failed: {err}");
+                }
+            }
+            return;
+        }
         if let Ok(event) = MenuEvent::from_str(&event.id.0) {
             handle_menu_event(app, event);
         } else {
             // println!("Unknown menu event: {}", event);
         }
     });
-    let app_menu = SubmenuBuilder::new(app, "powerflow")
-        .about(Some(
-            AboutMetadataBuilder::new()
-                .authors(Some(vec!["tame-gg".to_string()]))
-                .license(Some("MIT"))
-                .version(Some(display_version()))
-                .build(),
-        ))
+    let app_menu = SubmenuBuilder::new(app, "powerflow").about(Some(
+        AboutMetadataBuilder::new()
+            .authors(Some(vec!["tame-gg".to_string()]))
+            .license(Some("MIT"))
+            .version(Some(display_version()))
+            .build(),
+    ));
+    #[cfg(all(target_os = "macos", feature = "sparkle"))]
+    let app_menu = app_menu.text("check_updates", "Check for Updates…");
+    let app_menu = app_menu
         .separator()
         .item(
             &MenuItemBuilder::with_id(MenuEvent::Preferences, "Preferences")

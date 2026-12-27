@@ -32,5 +32,6 @@ jobs:
       - run: pnpm build
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo check
+      - run: bash src-tauri/get-sparkle.sh src-tauri
+      - run: cargo check --features sparkle
         working-directory: src-tauri

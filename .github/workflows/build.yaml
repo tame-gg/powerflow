@@ -5,6 +5,9 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: write
+
 jobs:
   build-macos:
     strategy:
@@ -18,7 +21,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 21
+          node-version: 22
           cache: pnpm
 
       - name: Install dependencies
@@ -39,9 +42,17 @@ jobs:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
 
         with:
-          tagName: v__VERSION__
-          releaseName: v__VERSION__
+          tagName: ${{ github.ref_name }}
+          releaseName: Powerflow ${{ github.ref_name }}
           releaseBody: See the assets to download this version and install.
           releaseDraft: true
           prerelease: false
-          args: --target ${{ matrix.target }}
+          args: --target ${{ matrix.target }} --bundles dmg
+      - name: Attach Sparkle ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          app=target/universal-apple-darwin/release/bundle/macos/powerflow.app
+          codesign --verify --strict --deep "$app"
+          ditto -c -k --keepParent "$app" Powerflow-universal.zip
+          gh release upload "$GITHUB_REF_NAME" Powerflow-universal.zip --clobber

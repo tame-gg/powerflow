@@ -1,0 +1,19 @@
+{
+  "build": {
+    "features": [
+      "sparkle"
+    ],
+    "beforeBuildCommand": "bash src-tauri/get-sparkle.sh src-tauri && pnpm build",
+    "beforeDevCommand": "bash src-tauri/get-sparkle.sh src-tauri && pnpm dev"
+  },
+  "bundle": {
+    "macOS": {
+      "hardenedRuntime": false,
+      "signingIdentity": "-",
+      "frameworks": [
+        "./Sparkle.framework"
+      ],
+      "minimumSystemVersion": "12.0"
+    }
+  }
+}
