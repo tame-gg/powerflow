@@ -1,6 +1,6 @@
 [package]
 name = "powerflow"
-version = "2026.52.1"
+version = "2026.52.2"
 description = "Monitoring power usage of mac and iOS devices"
 authors = [ "tame-gg" ]
 edition = "2021"
