@@ -9,7 +9,12 @@ struct MigrationError: LocalizedError {
 struct Installer {
     static let identifier = "gg.tame.kestrel"
     let version: String
+    #if SPARKLE_INTERIM
+    // Pin this one arm64 CodeDirectory as well as the SHA-256 of the full archive.
+    static let requirement = #"identifier "gg.tame.kestrel" and cdhash H"8a5859034e142c8ec965201ad59030e3c43d28df""#
+    #else
     static let requirement = #"identifier "gg.tame.kestrel" and anchor apple generic and certificate leaf[subject.OU] = "T26SRT9YNZ" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"#
+    #endif
     let destination: URL
     let payload: URL
     let digest: String

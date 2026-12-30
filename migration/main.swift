@@ -24,8 +24,13 @@ func migrate() throws -> Bool {
     let action = ready ? "Open Kestrel" : existing == nil ? "Install and Open Kestrel" : "Update and Open Kestrel"
     let result = ready ? "Kestrel is already installed." :
         "This will \(existing == nil ? "install" : "update") Kestrel \(installer.version) at \(installer.destination.path)."
+    #if SPARKLE_INTERIM
+    let notice = "This interim build uses ad-hoc signing and has no Apple notarization. You can cancel and wait for the Developer ID release.\n\n"
+    #else
+    let notice = ""
+    #endif
     guard alert("Powerflow has moved to Kestrel",
-        "Find power flow and charging history in Battery, and your iPhone and iPad in More Devices. Kestrel copies your charging history and leaves the original data in place.\n\n\(result)", action) else { return false }
+        "Find power flow and charging history in Battery, and your iPhone and iPad in More Devices. Kestrel copies your charging history and leaves the original data in place.\n\n\(notice)\(result)", action) else { return false }
     if !ready {
         while !NSRunningApplication.runningApplications(withBundleIdentifier: Installer.identifier).isEmpty {
             if !alert("Quit Kestrel to continue", "Quit Kestrel from its menu bar, then try again.", "Try Again") { return false }

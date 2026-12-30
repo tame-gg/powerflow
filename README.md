@@ -4,7 +4,9 @@ Powerflow has been incorporated into [Kestrel](https://tame.gg/projects/kestrel)
 
 In **Kestrel 0.4.0**, open **Battery** for live power flow, fan and sensor readings, and charging history. Open **More Devices** for iPhones, iPads and compatible accessories. Kestrel imports compatible charging sessions without changing Powerflow’s original database.
 
-The [final migration update](migration/README.md) is awaiting Apple signing and notarization. Until then, [Powerflow 2026.52.2](https://github.com/tame-gg/powerflow/releases/tag/v2026-52-2) remains the last standalone release. Keep Powerflow’s application data if you want to carry your history into Kestrel.
+Use Powerflow’s update checker to get the [Kestrel installer](https://github.com/tame-gg/powerflow/releases/tag/v2026-52-3). The update replaces the standalone monitor. Cancel skips the Kestrel installation and leaves the installer in place. **Interim Sparkle release for existing Powerflow users.** Use Check for Updates in Powerflow. The installer and Kestrel use ad-hoc code signatures and have no Apple notarization. macOS may block direct downloads. Wait for the Developer ID release if you need Apple verification.
+
+[Powerflow 2026.52.2](https://github.com/tame-gg/powerflow/releases/tag/v2026-52-2) remains the last standalone release. Keep Powerflow’s application data if you want to carry your history into Kestrel.
 
 <a href="https://tame.gg/projects/powerflow"><img src="docs/images/banner.svg" width="100%" alt="Powerflow: see where your Mac's power goes. 96 watts flow into the battery, chip, screen and fans."></a>
 
