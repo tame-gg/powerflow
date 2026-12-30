@@ -1,12 +1,14 @@
+# Powerflow has moved to Kestrel
+
+Powerflow has been incorporated into [Kestrel](https://tame.gg/projects/kestrel). Standalone development has ended. This repository preserves the original source and release history.
+
+In **Kestrel 0.4.0**, open **Battery** for live power flow, fan and sensor readings, and charging history. Open **More Devices** for iPhones, iPads and compatible accessories. Kestrel imports compatible charging sessions without changing Powerflow’s original database.
+
+The [final migration update](migration/README.md) is awaiting Apple signing and notarization. Until then, [Powerflow 2026.52.2](https://github.com/tame-gg/powerflow/releases/tag/v2026-52-2) remains the last standalone release. Keep Powerflow’s application data if you want to carry your history into Kestrel.
+
 <a href="https://tame.gg/projects/powerflow"><img src="docs/images/banner.svg" width="100%" alt="Powerflow: see where your Mac's power goes. 96 watts flow into the battery, chip, screen and fans."></a>
 
-# Powerflow
-
-See where your Mac's power goes, from the menu bar.
-
-Powerflow is a [tame.gg](https://tame.gg) project.
-
-## What it shows
+## Original Powerflow features
 
 - **Power flow**: a live diagram of power coming in from the adapter or battery and going out to the screen, the SoC, the fans and everything else, with ribbon widths in proportion to watts.
 - **Fans**: each fan's speed, with an estimate of its power draw. Fans have no power sensor, so this is modelled from speed.
@@ -18,26 +20,7 @@ Powerflow is a [tame.gg](https://tame.gg) project.
 
 Runs on Apple Silicon Macs, including macOS 27.
 
-## Install via Homebrew
-
-```bash
-brew tap tame-gg/tap
-brew trust tame-gg/tap   # Homebrew 6+
-brew install --cask powerflow
-```
-
-Tap: [tame-gg/homebrew-tap](https://github.com/tame-gg/homebrew-tap). Builds are unsigned, so the cask clears Gatekeeper quarantine after install.
-
-## Install manually
-
-Download the latest build from [Releases](https://github.com/tame-gg/powerflow/releases/latest), clear quarantine if needed, and open it:
-
-```bash
-xattr -cr /Applications/Powerflow.app
-open /Applications/Powerflow.app
-```
-
-## Build
+## Build the historical monitor
 
 Requires Rust, Node, and pnpm:
 
